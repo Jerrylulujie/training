@@ -5,8 +5,11 @@ from robotics_demo import rotate2d
 
 def optical_to_link(point_optical):
     """理想共原点安装：光学 X右Y下Z前 → link X前Y左Z上。"""
-    # 基础 1：根据前、左、上对应的光学分量，返回三个坐标。
-    raise NotImplementedError("请完成光学坐标换轴")
+    optical_x, optical_y, optical_z = point_optical
+    link_x = optical_z      # 光学前方 → 机体 X 前
+    link_y = -optical_x     # 光学右方 → 机体负 Y（右）
+    link_z = -optical_y     # 光学下方 → 机体负 Z（下）
+    return link_x, link_y, link_z
 
 
 def aim_angles(point_reference):
@@ -15,8 +18,15 @@ def aim_angles(point_reference):
     参考系 X前Y左Z上，理想转轴共点。elevation 向上为正。
     如果输入有非有限值，或水平距离 <= 1e-12 m，应抛出 ValueError。
     """
-    # 基础 2：使用 isfinite、hypot 和 atan2，实现上述约定。
-    raise NotImplementedError("请完成几何角度计算")
+    x,y,z=point_reference
+    if not all(math.isfinite(v) for v in (x,y,z)):
+        raise ValueError("目标坐标必须是有限数值（不能是 NaN 或 ±inf）")
+    horizontal = math.hypot(x,y)
+    if horizontal <= 1e-12:
+        raise ValueError("水平距离为零，yaw 无法定义")
+    yaw = math.atan2(y,x)
+    elevation = math.atan2(z, horizontal)
+    return yaw,elevation
 
 
 def small_yaw_to_base(point_small, big_yaw, small_yaw, small_offset, big_offset):
@@ -28,6 +38,13 @@ def small_yaw_to_base(point_small, big_yaw, small_yaw, small_offset, big_offset)
     p_L = Rz(small_yaw) p_S + small_offset
     p_B = Rz(big_yaw) p_L + big_offset
     """
-    # 进阶：调用两次 rotate2d，分别得到 L、B 中的水平分量。
-    # 每次旋转后加该段偏移，Z 只累加对应的高度偏移。
-    raise NotImplementedError("请完成小 yaw 到大 yaw、底盘的连续变换")
+    sx, sy, sz = point_small
+    lx, ly = rotate2d(sx, sy, small_yaw)
+    lx += small_offset[0]
+    ly += small_offset[1]
+    lz = sz + small_offset[2]
+    bx, by = rotate2d(lx, ly, big_yaw)
+    bx += big_offset[0]
+    by += big_offset[1]
+    bz = lz + big_offset[2]
+    return bx, by, bz
